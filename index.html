@@ -437,7 +437,7 @@ T.stock = {
   shell(){ return `
     <div class="card">
       <div class="row" style="margin-bottom:10px"><input id="q" class="search grow" placeholder="Search brand, model, box…" oninput="T.stock.fill()"><button class="btn" onclick="itemForm()">+ Add</button></div>
-      <div class="segbar" id="sf" style="margin-bottom:0">${[['','All'],['low','Low'],['out','Out'],['dmg','Damaged'],['nover','Unapproved']].map(([k,l]) => `<button data-f="${k}" class="${stockF===k?'on':''}" onclick="setStockF('${k}')">${l}</button>`).join('')}</div>
+      <div class="segbar" id="sf" style="margin-bottom:0">${[['','All'],['low','Low'],['out','Out'],['dmg','Damaged']].map(([k,l]) => `<button data-f="${k}" class="${stockF===k?'on':''}" onclick="setStockF('${k}')">${l}</button>`).join('')}</div>
     </div>
     <div id="slist"></div>`; },
   fill(){
@@ -454,7 +454,7 @@ T.stock = {
     }).sort((a,b) => (a.name||'').localeCompare(b.name||''));
     box.innerHTML = `<div class="card"><div class="list">${list.map(o => {
       const ph = o.priceHistory || []; const lastP = ph.length ? ph[ph.length-1].price : null;
-      return `<div class="rowitem" onclick="itemSheet('${o.id}')"><div class="ri-main"><div class="ri-t">${E(o.name)}</div><div class="ri-s">${E((o.models||[]).slice(0,3).join(', ') || o.phoneModel || '')}</div><div class="chips"><span class="chip">Box ${E(o.box||'-')}</span>${lastP!==null && lastP!==o.price ? `<span class="tag w">was ${R(lastP)}</span>` : ''}${o.verified?'':`<span class="tag x">not approved</span>`}</div></div><div class="ri-right"><div class="ri-v">${R(o.price)}</div><div class="ri-q">${o.qty||0} pcs${o.dmg?' · '+o.dmg+' dmg':''}</div></div></div>`; }).join('') || '<div class="empty">No items found</div>'}</div></div>`;
+      return `<div class="rowitem" onclick="itemSheet('${o.id}')"><div class="ri-main"><div class="ri-t">${E(o.name)}</div><div class="ri-s">${E((o.models||[]).slice(0,3).join(', ') || o.phoneModel || '')}</div><div class="chips"><span class="chip">Box ${E(o.box||'-')}</span>${lastP!==null && lastP!==o.price ? `<span class="tag w">was ${R(lastP)}</span>` : ''}</div></div><div class="ri-right"><div class="ri-v">${R(o.price)}</div><div class="ri-q">${o.qty||0} pcs${o.dmg?' · '+o.dmg+' dmg':''}</div></div></div>`; }).join('') || '<div class="empty">No items found</div>'}</div></div>`;
   }
 };
 function setStockF(f){ stockF=f; $$('#sf button').forEach(b => b.classList.toggle('on', b.dataset.f===f)); T.stock.fill(); }
@@ -500,7 +500,7 @@ async function saveItem(id){
   const price=+$('#f_p').value||0, cost=+$('#f_c').value||0, qty=+$('#f_q').value||0;
   const old = id ? S.items.find(x=>x.id===id) : null;
   const docId = id || db.collection('items').doc().id;
-  const data = { name, phoneBrand:$('#f_pb').value.trim(), phoneModel:$('#f_pm').value.trim(), displayBrand:$('#f_db').value.trim(), models:$('#f_m').value.split(',').map(s=>s.trim()).filter(Boolean), cost, price, qty, dmg:old?(old.dmg||0):0, box:$('#f_x').value.trim(), verified: old?!!old.verified:false, updated:Date.now(), createdAt: old?(old.createdAt||Date.now()):Date.now(), priceHistory: old?(old.priceHistory||[]):[] };
+  const data = { name, phoneBrand:$('#f_pb').value.trim(), phoneModel:$('#f_pm').value.trim(), displayBrand:$('#f_db').value.trim(), models:$('#f_m').value.split(',').map(s=>s.trim()).filter(Boolean), cost, price, qty, dmg:old?(old.dmg||0):0, box:$('#f_x').value.trim(), verified:true, updated:Date.now(), createdAt: old?(old.createdAt||Date.now()):Date.now(), priceHistory: old?(old.priceHistory||[]):[] };
   if(old && old.price !== price){ data.priceHistory = [...data.priceHistory, { price: old.price, date: Date.now() }]; }
   const b = db.batch();
   b.set(db.doc('items/'+docId), data, { merge:true });
@@ -518,7 +518,7 @@ function itemSheet(id){
   const qtySold = sold.reduce((a,x)=>a+x.l.qty,0); const ph = o.priceHistory || [];
   openM(`
     <div class="sheethead"><h2 style="font-size:16px">${E(o.name)}</h2><button class="iconbtn" onclick="closeM()">✕</button></div>
-    <div class="chips" style="margin-bottom:12px"><span class="chip">Box ${E(o.box||'-')}</span><span class="tag ${o.qty<=0?'x':o.qty<=SHOP.low?'w':'ok'}">${o.qty||0} in stock</span>${o.verified?'<span class="tag ok">public approved</span>':'<span class="tag x">not approved</span>'}</div>
+    <div class="chips" style="margin-bottom:12px"><span class="chip">Box ${E(o.box||'-')}</span><span class="tag ${o.qty<=0?'x':o.qty<=SHOP.low?'w':'ok'}">${o.qty||0} in stock</span></div>
     <div class="kv"><span>Phone</span><b>${E([o.phoneBrand,o.phoneModel].filter(Boolean).join(' ')||'-')}</b></div>
     <div class="kv"><span>Display brand</span><b>${E(o.displayBrand||'-')}</b></div>
     <div class="kv"><span>Compatible</span><b>${E((o.models||[]).join(', ')||'-')}</b></div>
@@ -527,7 +527,7 @@ function itemSheet(id){
     <div class="kv"><span>Damaged</span><b>${o.dmg||0}</b></div>
     <div class="kv"><span>Total sold</span><b>${qtySold}</b></div>
     ${ph.length ? `<div class="note"><b>Price changes:</b><br>${ph.map(h=>R(h.price)+' · '+D(h.date)).join('<br>')}</div>` : ''}
-    <div class="btnrow"><button class="btn" onclick="itemForm('${id}')">Edit</button><button class="btn sec" onclick="toggleVerify('${id}')">${o.verified?'Unapprove':'Approve public'}</button></div>
+    <div class="btnrow"><button class="btn" onclick="itemForm('${id}')">Edit</button></div>
     <button class="btn wide sec" onclick="closeM()">Close</button>
   `);
 }
@@ -734,7 +734,7 @@ async function rejReq(id){ try{ await db.doc('reqs/'+id).update({ status:'reject
 /* ---------- more ---------- */
 T.more = {
   shell(){ return `
-    <div class="card"><div class="list">${[['ret','Returns & exchange','Return or exchange sold items'],['rep','Reports','Sales, profit and stock reports'],['req','Availability requests','Approve customer checks'],['set','Settings','Shop details and account']].map(([k,t,s]) => `<div class="rowitem" onclick="go('${k}')"><div class="ri-main"><div class="ri-t">${t}</div><div class="ri-s">${s}</div></div><span style="color:var(--mut);font-size:20px">›</span></div>`).join('')}</div></div>
+    <div class="card"><div class="list">${[['rep','Reports','Sales, profit and stock reports'],['req','Availability requests','Approve customer checks'],['set','Settings','Shop details and account']].map(([k,t,s]) => `<div class="rowitem" onclick="go('${k}')"><div class="ri-main"><div class="ri-t">${t}</div><div class="ri-s">${s}</div></div><span style="color:var(--mut);font-size:20px">›</span></div>`).join('')}</div></div>
     <div class="card"><div class="list"><div class="rowitem" onclick="au.signOut()"><div class="ri-main"><div class="ri-t" style="color:var(--dng)">Logout</div></div></div></div></div>`; },
   fill(){}
 };
@@ -851,6 +851,330 @@ async function sendReq(){
 /* boot */
 $('#shopn').textContent = SHOP.name;
 go('avail');
+</script>
+<script>
+/* ===== added: stock lots, reports, credit history, invoice share ===== */
+const AU = x => firebase.firestore.FieldValue.arrayUnion(x);
+const sum = (a,f) => a.reduce((t,x)=>t+f(x),0);
+const head = t => `<div class="sheethead"><h2>${t}</h2><button class="iconbtn" onclick="closeM()">✕</button></div>`;
+function lotsOf(o){ const L=(o.lots||[]).map(x=>({...x})); let ex=sum(L,x=>x.q)-(o.qty||0);
+  while(ex>0&&L.length){ const n=Math.min(ex,L[0].q); L[0].q-=n; ex-=n; if(!L[0].q) L.shift(); } return L; }
+function keptLots(o){ const L=lotsOf(o), rest=(o.qty||0)-sum(L,x=>x.q); if(rest>0) L.push({q:rest,p:o.price,c:o.cost,d:o.batchDate||o.updated||Date.now()}); return L; }
+const askAll = (o,p) => confirm(`දැනට තියෙන stock ${o.qty} ටත් අලුත් මිල ${R(p)} යොදනවාද?\n\nOK = ඔව්, සියල්ලටම\nCancel = නැහැ, පැරණි stock ${R(o.price)} ටම විකුණන්න`);
+
+/* stock update */
+function stockForm(id){ const o=S.items.find(x=>x.id===id);
+  openM(head('Stock / price update')+`<p>${E(o.name)} · ${o.qty||0} in stock</p>
+  <div class="field"><label>Quantity to add (use - to reduce)</label><input id="u_q" type="number" value="0"></div>
+  <div class="field"><label>Cost</label><input id="u_c" type="number" value="${o.cost||0}"></div>
+  <div class="field"><label>Sale price</label><input id="u_p" type="number" value="${o.price||0}"></div>
+  <button class="btn wide" onclick="saveStock('${id}')">Update stock</button>`); }
+async function saveStock(id){ const o=S.items.find(x=>x.id===id), add=Math.trunc(+$('#u_q').value||0), p=+$('#u_p').value||0, c=+$('#u_c').value||0, nq=(o.qty||0)+add;
+  if(nq<0) return toast('Stock cannot go below 0','warn');
+  const d={qty:nq, price:p, cost:c, updated:Date.now()};
+  if(p!==o.price||c!==o.cost){ d.lots = (p!==o.price && o.qty>0 && askAll(o,p)) ? [] : keptLots(o); d.batchDate=Date.now(); }
+  if(p!==o.price) d.priceHistory=AU({price:o.price,date:Date.now()});
+  if(add) d.log=AU({d:Date.now(),q:add,t:add>0?'Stock in':'Adjust'});
+  const b=db.batch(); b.update(db.doc('items/'+id),d); b.set(db.doc('pub/'+id),{price:p,ok:nq>0},{merge:true});
+  try{ await b.commit(); closeM(); toast('Stock updated'); }catch(e){ toast(e.message,'err'); } }
+const _save=saveItem;
+saveItem = async function(id){ const o=id&&S.items.find(x=>x.id===id), p=+$('#f_p').value||0, q=+$('#f_q').value||0, name=$('#f_n').value.trim();
+  const old=o&&{...o}; let lots=null;
+  const cost=+$('#f_c').value||0;
+  if(name&&old&&old.qty>0){ if(old.price!==p) lots = askAll(old,p)?[]:keptLots(old); else if(old.cost!==cost&&q>old.qty) lots=keptLots(old); }
+  const before=new Set(S.items.map(x=>x.id)); await _save(id);
+  if(!name||!$('#modal').hidden) return;
+  const tid = id || S.items.find(x=>!before.has(x.id)&&x.name===name)?.id; if(!tid) return;
+  const d={}, diff=q-(old?old.qty||0:0); if(lots){ d.lots=lots; d.batchDate=Date.now(); } if(diff) d.log=AU({d:Date.now(),q:diff,t:old?'Adjust':'Stock in'});
+  if(Object.keys(d).length) db.doc('items/'+tid).update(d).catch(e=>toast(e.message,'err')); };
+const _item=itemSheet;
+itemSheet = function(id){ _item(id); const o=S.items.find(x=>x.id===id);
+  $('#modal .btnrow').insertAdjacentHTML('beforebegin', batchHtml(o)+`<button class="btn wide" onclick="stockForm('${id}')">Stock / price update</button>`); };
+
+function batchHtml(o){ const B=keptLots(o); return B.length?`<h4>Batches (old stock sells first)</h4><div class="list">${B.map((x,i)=>`<div class="cline"><div class="ri-main"><div class="ri-t">Batch ${i+1}: ${x.q} × ${R(x.p)}</div><div class="ri-s">Cost ${R(x.c)}${x.d?' · '+D(x.d):''}</div></div><button class="btn sm sec" onclick="batchPrice('${o.id}',${i})">Price</button></div>`).join('')}</div>`:''; }
+async function batchPrice(id,i){ const o=S.items.find(x=>x.id===id), B=keptLots(o), v=prompt('Batch '+(i+1)+' aluth sale price',B[i].p); if(v===null) return;
+  const p=Number(v); if(!(p>0)) return toast('Enter a valid price','warn');
+  const latest=(o.qty||0)>sum(lotsOf(o),x=>x.q) && i===B.length-1; let d;
+  if(latest) d={price:p,lots:lotsOf(o),priceHistory:AU({price:o.price,date:Date.now()})}; else { B[i].p=p; d={lots:B.slice(0,lotsOf(o).length)}; }
+  try{ const w=db.batch(); w.update(db.doc('items/'+id),d); if(latest) w.set(db.doc('pub/'+id),{price:p},{merge:true}); await w.commit(); closeM(); toast('Batch price updated'); }catch(e){ toast(e.message,'err'); } }
+
+/* return straight from a customer invoice */
+function startReturn(id){ closeM(); go('ret'); pickRetBill(id); }
+
+/* cart: old-price stock sells first */
+function relot(id,n){ const o=S.items.find(x=>x.id===id); if(!o) return;
+  let i=cart.findIndex(x=>x.id===id); if(i<0) i=cart.length; cart=cart.filter(x=>x.id!==id);
+  const out=[], mk=(q,p,c)=>{ if(q>0) out.push({id,name:o.name,qty:q,price:p,cost:c}); };
+  for(const l of lotsOf(o)){ const k=Math.min(n,l.q); mk(k,l.p,l.c); n-=k; } mk(n,o.price,o.cost); cart.splice(i,0,...out); }
+const inCart = id => sum(cart.filter(x=>x.id===id),x=>x.qty);
+addCart = function(id){ const o=S.items.find(x=>x.id===id); if(!o) return; const n=inCart(id)+1; if(n>o.qty) return toast('No more stock','warn'); relot(id,n); T.sale.cart(); toast('Added '+o.name); };
+qty = function(i,d){ const l=cart[i], o=S.items.find(x=>x.id===l.id), n=inCart(l.id)+d; if(n<1) return; if(o&&n>o.qty) return toast('Only '+o.qty+' in stock','warn'); relot(l.id,n); T.sale.cart(); };
+
+/* cash / credit buttons */
+const _cart=T.sale.cart;
+T.sale.cart = function(){ _cart.apply(T.sale,arguments); const p=$('#paid'); if(p&&!$('#paymode'))
+  p.insertAdjacentHTML('beforebegin','<div class="btnrow" id="paymode"><button class="btn sm sec" onclick="payMode(\'\')">Cash</button><button class="btn sm sec" onclick="payMode(\'0\')">Credit</button></div>'); };
+function payMode(v){ const p=$('#paid'); p.value=v; p.dispatchEvent(new Event('input',{bubbles:true})); }
+
+async function payments(cid){ const s=await db.collection('pays').where('cid','==',cid).get(); return s.docs.map(d=>d.data()).sort((a,b)=>b.date-a.date); }
+sell = async function(){
+  if(!cart.length) return toast('Cart is empty','warn');
+  const items=[...new Set(cart.map(l=>l.id))];
+  for(const id of items){ const o=S.items.find(x=>x.id===id); if(!o||inCart(id)>o.qty) return toast('Stock changed','err'); }
+  const cid=$('#cs').value, c=S.customers.find(x=>x.id===cid), total=sum(cart,l=>l.qty*l.price), pv=$('#paid').value;
+  const paid=pv===''?total:Math.max(0,Math.min(+pv,total)), credit=total-paid;
+  if(credit>0&&!cid) return toast('Select a customer for credit','warn');
+  const sale={date:Date.now(),no:invNo(),cid,cname:c?c.name:'Walk-in',cphone:c?.phone||'',lines:cart.map(l=>({...l})),total,paid,type:credit>0?'credit':'cash'};
+  if(c){ sale.prevBal=c.bal||0; sale.nowBal=sale.prevBal+credit;
+    let last=paid>0?{amt:paid,date:sale.date}:c.lastPayAt?{amt:c.lastPayAmt,date:c.lastPayAt}:null;
+    if(!last){ try{ const h=(await payments(cid)).find(x=>x.amt>0); if(h) last={amt:h.amt,date:h.date}; }catch(e){} }
+    if(last) sale.lastPay=last; }
+  const b=db.batch(), ref=db.collection('sales').doc();
+  items.forEach(id=>{ const o=S.items.find(x=>x.id===id), n=inCart(id), L=lotsOf(o); let k=n; while(k>0&&L.length){ const t=Math.min(k,L[0].q); L[0].q-=t; k-=t; if(!L[0].q) L.shift(); }
+    b.set(db.doc('items/'+id),{qty:inc(-n),lots:L},{merge:true}); b.set(db.doc('pub/'+id),{ok:o.qty-n>0},{merge:true}); });
+  b.set(ref,sale);
+  if(c&&(credit>0||paid>0)) b.update(db.doc('customers/'+cid),{bal:inc(credit),...(paid>0?{lastPayAmt:paid,lastPayAt:sale.date}:{})});
+  try{ await b.commit(); }catch(e){ return toast('Save failed: '+e.message,'err'); }
+  cart=[]; T.sale.cart(); T.sale.res(); billSheet({id:ref.id,...sale});
+};
+pay = async function(id){ const a=+$('#pa').value; if(!(a>0)) return toast('Enter a valid amount','warn');
+  const b=db.batch(), now=Date.now(); b.update(db.doc('customers/'+id),{bal:inc(-a),lastPayAmt:a,lastPayAt:now}); b.set(db.collection('pays').doc(),{cid:id,amt:a,date:now});
+  try{ await b.commit(); closeM(); toast('Payment recorded'); }catch(e){ toast(e.message,'err'); } };
+
+/* PDF */
+function mkPdf(title,name,inner){ const el=document.createElement('div'); el.className='pdf-page'; el.style.cssText='min-height:0;position:static;left:0;z-index:auto';
+  el.innerHTML=`<div class="pdf-head"><div><div class="pdf-shop">${E(SHOP.name)}</div><div class="pdf-meta">${E(SHOP.address||'')}</div><div class="pdf-meta">${E(SHOP.phone||'')}</div></div><div class="pdf-badge">${title}</div></div><div class="pdf-line"></div>${inner}`;
+  const w=html2pdf().set({margin:[6,0],filename:name+'.pdf',image:{type:'jpeg',quality:.95},html2canvas:{scale:inner.length>30000?1.3:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4'},pagebreak:{mode:['css','legacy'],avoid:'tr'}}).from(el);
+  return {w,done:()=>{}}; }
+const tbl=(h,rows)=>`<table class="pdf-table"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${E(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+async function savePdf(title,name,inner){ const p=mkPdf(title,name,inner); try{ await p.w.save(); }catch(e){ toast('PDF failed: '+e.message,'err'); } p.done(); }
+
+/* reports */
+function report(k){ const f=$('#df').value,t=$('#dt').value, a=new Date(f+'T00:00:00').getTime(), z=new Date(t+'T23:59:59.999').getTime(), inR=d=>d>=a&&d<=z;
+  const ss=S.sales.filter(s=>inR(s.date)), rr=S.returns.filter(r=>inR(r.date)); let h,rows,note='';
+  if(k==='Sold'){ h=['Date','Invoice','Customer','Item','Type','Qty','Amount']; rows=ss.flatMap(s=>(s.lines||[]).map(l=>[D(s.date),s.no,s.cname,l.name,s.type||'cash',l.qty,R(l.qty*l.price)]));
+    const cr=sum(ss,s=>s.total-s.paid), tot=sum(ss,s=>s.total), cash=ss.filter(s=>s.type==='cash');
+    note=`Total qty ${sum(ss,s=>sum(s.lines||[],l=>l.qty))} · Total value ${R(tot)} · Cash bills ${R(sum(cash,s=>s.total))} · Credit bills ${R(tot-sum(cash,s=>s.total))} · Unpaid at sale ${R(cr)}`; }
+  else if(k==='Available'){ const l=S.items.filter(o=>o.qty>0).sort((x,y)=>x.name.localeCompare(y.name)); h=['Item','Box','Qty','Price','Damaged']; rows=l.map(o=>[o.name,o.box||'-',o.qty,R(o.price)+(lotsOf(o).length?' (old: '+lotsOf(o).map(x=>x.q+'×'+R(x.p)).join(', ')+')':''),o.dmg||0]); note='Total units '+sum(l,o=>o.qty)+' · Stock value '+R(sum(l,o=>sum(keptLots(o),x=>x.q*x.p)))+' · At cost '+R(sum(l,o=>sum(keptLots(o),x=>x.q*x.c))); }
+  else if(k==='Return'){ h=['Date','Invoice','Customer','Item','Condition','Qty','Value']; rows=rr.map(r=>[D(r.date),r.no,r.cname,r.item,r.cond,r.qty,R(r.val)]); note='Total qty '+sum(rr,r=>r.qty)+' · Total value '+R(sum(rr,r=>r.val||0)); }
+  else { h=['Date','Item','Movement','Qty','Ref']; const m=[];
+    S.items.forEach(o=>(o.log||[]).forEach(x=>inR(x.d)&&m.push([x.d,o.name,x.t,(x.q>0?'+':'')+x.q,'-'])));
+    ss.forEach(s=>(s.lines||[]).forEach(l=>m.push([s.date,l.name,'Sale','-'+l.qty,s.no])));
+    rr.forEach(r=>m.push([r.date,r.item,r.cond==='good'?'Return':'Return (damaged)','+'+r.qty,r.no]));
+    rows=m.sort((x,y)=>x[0]-y[0]).map(x=>[D(x[0]),...x.slice(1)]); const q=rows.map(r=>+r[3]); note=`Total in ${sum(q,n=>n>0?n:0)} · Total out ${sum(q,n=>n<0?-n:0)}`; }
+  if(!rows.length) return toast('No records for this report','warn');
+  savePdf(k.toUpperCase(),k+'-report-'+(k==='Available'?dk(Date.now()):f+'_'+t),`<p>${k==='Available'?D(Date.now()):f+' to '+t}<br><b>${note}</b></p>`+tbl(h,rows)+`<h3>${note}</h3>`); }
+const _rs=T.rep.shell;
+T.rep.shell=function(){ return _rs.call(T.rep).replace('<div id="rbody">',`<div class="card"><h3>PDF reports</h3><div class="btnrow" style="flex-wrap:wrap">${['Sold','Available','Return','Movement'].map(k=>`<button class="btn sm sec" onclick="report('${k}')">${k}</button>`).join('')}</div></div><div id="rbody">`); };
+
+/* credit history */
+const _cs=custSheet;
+custSheet=function(id){ _cs(id); $$('#modal .cline button').forEach(v=>{ const m=(v.getAttribute('onclick')||'').match(/getBill\('([^']+)'\)/); if(m) v.insertAdjacentHTML('afterend',`<button class="btn sm" onclick="startReturn('${m[1]}')">Return</button>`); }); $('#modal .btnrow').insertAdjacentHTML('afterend',`<button class="btn wide sec" onclick="creditSheet('${id}')">Credit history</button>`); };
+let LEDGER;
+async function creditSheet(id){ const c=S.customers.find(x=>x.id===id); let p; try{ p=await payments(id); }catch(e){ return toast(e.message,'err'); }
+  const rows=[...S.sales.filter(s=>s.cid===id&&s.total>s.paid).map(s=>[s.date,'Credit '+s.no,'+'+R(s.total-s.paid)]), ...p.map(x=>[x.date,x.amt<0?'Paid to customer':'Payment',(x.amt<0?'+':'-')+R(Math.abs(x.amt))]),
+    ...S.returns.filter(r=>r.cid===id&&r.mode==='credit').map(r=>[r.date,'Return '+r.no,'-'+R(r.val)])].sort((a,b)=>b[0]-a[0]).map(r=>[D(r[0]),r[1],r[2]]);
+  LEDGER={c,rows};
+  openM(head('Credit history')+`<div class="kv"><span>${E(c.name)} · Outstanding</span><b>${R(c.bal||0)}</b></div><div class="list">${rows.map(r=>`<div class="cline"><div class="ri-main"><div class="ri-t">${E(r[1])}</div><div class="ri-s">${r[0]}</div></div><div class="ri-v">${r[2]}</div></div>`).join('')||'No credit records yet'}</div><button class="btn wide" onclick="ledgerPdf()">Download PDF</button>`); }
+function ledgerPdf(){ const {c,rows}=LEDGER; savePdf('CREDIT',c.name+'-credit',`<p><b>${E(c.name)}</b> · Outstanding ${R(c.bal||0)}</p>`+tbl(['Date','Details','Amount'],rows)); }
+
+/* invoice */
+function extra(s){ if(!s.cid) return []; const c=S.customers.find(x=>x.id===s.cid)||{};
+  return [['Previous outstanding',s.prevBal!=null?R(s.prevBal):'-'],['Last payment',s.lastPay?R(s.lastPay.amt):'-'],['Last payment date',s.lastPay?D(s.lastPay.date):'-'],['Current outstanding',R(s.nowBal!=null?s.nowBal:c.bal||0)]]; }
+function invPdf(s){ const c=S.customers.find(x=>x.id===s.cid)||{};
+  return mkPdf('INVOICE',s.no,`<div class="pdf-two"><div><div class="pdf-lbl">Billed to</div><div class="pdf-strong">${E(s.cname)}</div><div class="pdf-meta">${E(c.phone||s.cphone||'')}</div><div class="pdf-meta">${E(c.address||'')}</div></div><div><div class="pdf-strong">${E(s.no)}</div><div class="pdf-meta">${DT(s.date)}</div></div></div>`
+    +tbl(['Item purchased','Qty','Unit price','Amount'],(s.lines||[]).map(l=>[l.name,l.qty,R(l.price),R(l.qty*l.price)]))
+    +`<div class="pdf-totals">${[['Bill total',R(s.total)],['Paid now',R(s.paid)],...extra(s)].map(r=>`<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div><div class="pdf-foot">Thank you for your business!</div>`); }
+pdfBill=async function(id){ const s=getBill(id); if(!s) return; const p=invPdf(s); try{ await p.w.save(); }catch(e){ toast('PDF failed: '+e.message,'err'); } p.done(); };
+const READY={};
+async function prepare(s){ const p=invPdf(s); try{ READY[s.id]=new File([await p.w.outputPdf('blob')],s.no+'.pdf',{type:'application/pdf'}); }catch(e){} p.done(); }
+const _bill=billSheet;
+billSheet=function(s){ if(!s) return; _bill(s); $('#modal .btnrow').insertAdjacentHTML('beforebegin',extra(s).map(r=>`<div class="totalrow"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')); delete READY[s.id]; prepare(s); };
+waBill=async function(id){ const s=getBill(id), f=READY[id]; if(!s) return;
+  if(!f) return toast('PDF is preparing, tap again in a moment','warn');
+  if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],title:s.no}); }catch(e){ if(e.name!=='AbortError') toast(e.message,'err'); } return; }
+  const c=S.customers.find(x=>x.id===s.cid); let ph=((c&&c.phone)||s.cphone||'').replace(/\D/g,''); if(ph.startsWith('0')) ph='94'+ph.slice(1);
+  const u=URL.createObjectURL(f), a=document.createElement('a'); a.href=u; a.download=f.name; a.click();
+  const txt=[`*${SHOP.name}*`,'Invoice: '+s.no,...(s.lines||[]).map(l=>`• ${l.name} × ${l.qty} — ${R(l.qty*l.price)}`),'Bill total: '+R(s.total),'Paid now: '+R(s.paid),...extra(s).map(r=>r[0]+': '+r[1])].join('\n');
+  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(txt),'_blank'); toast('PDF downloaded. Attach it in WhatsApp'); };
+</script>
+<script>
+/* ===== sale page, bill returns, guest requests ===== */
+const _ss=T.sale.shell;
+T.sale.shell=function(){ return _ss.call(T.sale).replace('<div id="sres"></div>','').replace('<div id="scart"></div>','<div id="sres"></div><div id="scart"></div>'); };
+const _sr=T.sale.res;
+T.sale.res=function(){ const b=$('#sres'); if(!b) return; if(!($('#q')?.value||'').trim()){ b.innerHTML=''; return; } _sr.call(T.sale); };
+
+/* return / exchange from a bill */
+let RB=null;
+function startReturn(id){ const s=getBill(id); if(!s) return; RB={s,back:{},add:{}};
+  openM(head('Return / Exchange · '+E(s.no))+`<p>${E(s.cname)}</p><div class="list">${(s.lines||[]).map((l,i)=>{ const m=l.qty-(l.ret||0); return `<div class="cline"><div class="ri-main"><div class="ri-t">${E(l.name)}</div><div class="ri-s">${m} × ${R(l.price)}</div></div>${m>0?`<input type="number" min="0" max="${m}" placeholder="Qty" style="width:64px" oninput="RB.back[${i}]=Math.max(0,Math.min(${m},Math.floor(+this.value||0)));retSum()"><select id="rc${i}" style="width:96px"><option value="good">Good</option><option value="dmg">Damaged</option></select>`:'Returned'}</div>`; }).join('')}</div>
+  <h4>Replacement items (optional)</h4><input class="search" placeholder="Search item…" oninput="retFind(this.value)"><div class="list" id="rfind"></div><div class="list" id="radd"></div><div id="rsum"></div>
+  <div class="field"><label id="rlbl">Money now</label><input id="rmoney" type="number" min="0" value="0" oninput="retSum()"></div><button class="btn wide" id="rsave" onclick="saveReturn()">Save</button>`); retSum(); }
+function retFind(q){ $('#rfind').innerHTML=q.trim()?S.items.filter(o=>o.qty>0&&matchQ(o,q.trim())).slice(0,8).map(o=>`<div class="rowitem" onclick="retAdd('${o.id}',1)"><div class="ri-main">${E(o.name)}</div>${R(o.price)}</div>`).join(''):''; }
+function retAdd(id,d){ const o=S.items.find(x=>x.id===id); RB.add[id]=Math.max(0,Math.min(o.qty,(RB.add[id]||0)+d)); if(!RB.add[id]) delete RB.add[id]; retSum(); }
+function newLines(){ return Object.entries(RB.add).flatMap(([id,n])=>{ const o=S.items.find(x=>x.id===id), out=[]; for(const l of keptLots(o)){ const k=Math.min(n,l.q); if(k>0) out.push({id,name:o.name,qty:k,price:l.p,cost:l.c}); n-=k; } return out; }); }
+function retCalc(){ const s=RB.s, c=S.customers.find(x=>x.id===s.cid), rv=sum(s.lines,(l)=>0)+Object.entries(RB.back).reduce((a,[i,n])=>a+n*s.lines[i].price,0), add=newLines(), ev=sum(add,l=>l.qty*l.price);
+  const after=(c?c.bal||0:0)+ev-rv, max=Math.abs(after), x=c?Math.max(0,Math.min(max,+$('#rmoney').value||0)):max, sg=after<0?-1:1;
+  return {s,c,rv,ev,add,after,x,sg,bal:after-sg*x}; }
+function retSum(){ const k=retCalc(), m=$('#rmoney');
+  $('#radd').innerHTML=Object.entries(RB.add).map(([id,n])=>`<div class="cline"><div class="ri-main">${E(S.items.find(x=>x.id===id).name)} × ${n}</div><button class="btn sm sec" onclick="retAdd('${id}',-1)">−</button><button class="btn sm sec" onclick="retAdd('${id}',1)">+</button></div>`).join('');
+  $('#rlbl').textContent=k.sg<0?'We pay the customer now (rest later)':'Customer pays now (rest later)';
+  if(!k.c){ m.value=k.x; m.disabled=true; }
+  $('#rsum').innerHTML=[['Returned value',k.rv],['Replacement value',k.ev],['Previous outstanding',k.c?k.c.bal||0:0],[k.bal<0?'We still owe':'Customer still owes',Math.abs(k.bal)]].map(r=>`<div class="totalrow"><span>${r[0]}</span><b>${R(r[1])}</b></div>`).join(''); }
+async function saveReturn(){ const k=retCalc(), s=k.s, now=Date.now(), back=Object.entries(RB.back).filter(x=>x[1]>0);
+  if(!back.length&&!k.add.length) return toast('Select items first','warn');
+  $('#rsave').disabled=true; const b=db.batch(), ch={}, at=id=>ch[id]||(ch[id]={q:0,d:0,n:0});
+  const lines=s.lines.map(l=>({...l}));
+  back.forEach(([i,n])=>{ const l=lines[i], good=$('#rc'+i).value==='good'; l.ret=(l.ret||0)+n; good?at(l.id).q+=n:at(l.id).d+=n;
+    b.set(db.collection('returns').doc(),{date:now,sid:s.id,no:s.no,cid:s.cid||'',cname:s.cname,item:l.name,qty:n,cond:good?'good':'damaged',mode:k.c?'credit':'cash',val:n*l.price,pl:good?(l.price-l.cost)*n:l.price*n}); });
+  k.add.forEach(l=>{ at(l.id).q-=l.qty; at(l.id).n+=l.qty; });
+  for(const [id,v] of Object.entries(ch)){ const o=S.items.find(x=>x.id===id); if(!o) continue; const L=lotsOf(o); let n=v.n; while(n>0&&L.length){ const t=Math.min(n,L[0].q); L[0].q-=t; n-=t; if(!L[0].q) L.shift(); }
+    b.set(db.doc('items/'+id),{qty:inc(v.q),dmg:inc(v.d),lots:L},{merge:true}); b.set(db.doc('pub/'+id),{ok:(o.qty||0)+v.q>0},{merge:true}); }
+  b.update(db.doc('sales/'+s.id),{lines});
+  if(k.add.length) b.set(db.collection('sales').doc(),{date:now,no:invNo(),cid:s.cid||'',cname:s.cname,lines:k.add,total:k.ev,paid:k.c?0:k.ev,type:'exchange'});
+  if(k.c){ b.update(db.doc('customers/'+s.cid),{bal:inc(k.ev-k.rv-k.sg*k.x)}); if(k.x) b.set(db.collection('pays').doc(),{cid:s.cid,amt:k.sg*k.x,date:now}); }
+  try{ await b.commit(); delete BC[s.id]; closeM(); toast('Saved'); }catch(e){ $('#rsave').disabled=false; toast(e.message,'err'); } }
+const _b2=billSheet;
+billSheet=function(s){ if(!s) return; _b2(s); $('#modal .btnrow').insertAdjacentHTML('afterend',`<button class="btn wide sec" onclick="startReturn('${s.id}')">Return / Exchange</button>`); };
+const _c2=custSheet;
+custSheet=function(id){ _c2(id); const c=S.customers.find(x=>x.id===id); if(c.bal<0) $('#modal .btnrow').insertAdjacentHTML('beforebegin',`<div class="note">අපි customer ට දිය යුතු: <b>${R(-c.bal)}</b></div><button class="btn wide" onclick="payBack('${id}')">Pay customer</button>`); };
+async function payBack(id){ const c=S.customers.find(x=>x.id===id), a=Number(prompt('ගෙවන මුදල',-c.bal)); if(!(a>0&&a<=-c.bal)) return;
+  const b=db.batch(); b.update(db.doc('customers/'+id),{bal:inc(a)}); b.set(db.collection('pays').doc(),{cid:id,amt:-a,date:Date.now()});
+  try{ await b.commit(); closeM(); toast('Saved'); }catch(e){ toast(e.message,'err'); } }
+
+/* guest page */
+let SIM=[];
+T.avail.fill=function(){ const box=$('#avbody'); if(!box) return; const q=($('#q')?.value||'').trim(), list=S.pub.filter(o=>!o.kind&&matchQ(o,q)).slice(0,60);
+  box.innerHTML=`<button class="btn wide" onclick="reqForm('','')">Request item</button><div class="card"><div class="list">${list.map(o=>`<div class="rowitem" onclick="itemReq('${o.id}')"><div class="ri-main"><div class="ri-t">${E(o.name)}</div><div class="ri-s">${E((o.models||[]).join(', '))}</div></div><span class="tag ${o.ok?'ok':'x'}">${o.ok?'Available':'Out of stock'}</span></div>`).join('')||'No match. Use Request item.'}</div></div>`;
+  const mine=JSON.parse(localStorage.getItem('myreqs')||'[]').slice(-5).reverse();
+  $('#myreqs').innerHTML=mine.length?`<div class="card"><h3>My requests</h3><div class="list">${mine.map(r=>{ const a=S.pub.find(p=>p.id==='rp_'+r.id); return `<div class="cline"><div class="ri-main"><div class="ri-t">${E(r.model||'')}</div><div class="ri-s">${E(a?.reply||'Waiting for reply')}</div></div><span class="tag ${a?'ok':'w'}">${a?E(a.status):'pending'}</span></div>`; }).join('')}</div></div>`:''; };
+const _rf=reqForm;
+reqForm=function(id,name){ _rf(id,name); const l=$('#q_n').previousElementSibling; l.textContent='Shop name'; $('#q_n').placeholder='Shop name'; };
+function itemReq(id){ const o=S.pub.find(x=>x.id===id); SIM=[];
+  openM(head(E(o.name))+`<p>${E((o.models||[]).join(', '))}</p><button class="btn wide" onclick="reqForm('${id}',S.pub.find(x=>x.id==='${id}').name)">Request this display</button>
+  <h4>Similar models යෝජනා කරන්න</h4><div class="row"><input id="sm" class="grow" placeholder="Model name"><button class="btn sm" onclick="simAdd()">Add</button></div><div class="chips" id="smlist"></div>
+  <div class="field"><label>Shop name</label><input id="sn"></div><div class="field"><label>Phone</label><input id="sp" type="tel"></div><button class="btn wide" onclick="simSend('${id}')">Send for approval</button>`); }
+function simDraw(){ $('#smlist').innerHTML=SIM.map((m,i)=>`<span class="chip" onclick="SIM.splice(${i},1);simDraw()">${E(m)} ✕</span>`).join(''); }
+function simAdd(){ const v=$('#sm').value.trim(); if(v&&!SIM.includes(v)) SIM.push(v); $('#sm').value=''; simDraw(); }
+async function simSend(id){ simAdd(); const name=$('#sn').value.trim(), phone=$('#sp').value.trim(); if(!SIM.length||!name||!phone) return toast('Model, shop name and phone required','warn');
+  const ref=db.collection('reqs').doc(), date=Date.now(), model=SIM.join(', ');
+  try{ await ref.set({date,name,phone,model,models:SIM,type:'similar',itemId:id,itemName:S.pub.find(x=>x.id===id).name,status:'pending'});
+    const m=JSON.parse(localStorage.getItem('myreqs')||'[]'); m.push({id:ref.id,model,date}); localStorage.setItem('myreqs',JSON.stringify(m)); closeM(); toast('Sent'); T.avail.fill(); }catch(e){ toast(e.message,'err'); } }
+
+/* admin requests */
+T.req.fill=function(){ const box=$('#reqbody'); if(!box) return;
+  box.innerHTML=`<div class="card"><h3>Requests</h3><div class="list">${S.reqs.slice(0,40).map(r=>`<div class="cline" style="flex-wrap:wrap"><div class="ri-main"><div class="ri-t">${E(r.name)} · ${E(r.phone)}</div><div class="ri-s">${r.type==='similar'?'Similar: ':''}${E(r.model)} ${r.itemName?'→ '+E(r.itemName):''} · ${E(r.status)}${r.reply?' · '+E(r.reply):''}</div></div>${r.status==='pending'?`<button class="btn sm" onclick="answer('${r.id}','approved')">Approve</button><button class="btn sm sec" onclick="answer('${r.id}','rejected')">Reject</button>`:''}<button class="btn sm sec" onclick="answer('${r.id}','replied')">Reply</button></div>`).join('')||'No requests'}</div></div>`; };
+async function answer(id,status){ const r=S.reqs.find(x=>x.id===id); let reply=r.reply||'';
+  if(status==='replied'){ const v=prompt('Reply',reply); if(!v) return; reply=v; }
+  const b=db.batch(), o=S.items.find(x=>x.id===r.itemId);
+  b.update(db.doc('reqs/'+id),{status,reply,at:Date.now()}); b.set(db.doc('pub/rp_'+id),{kind:'reply',status,reply});
+  if(status==='approved'&&o){ const u=firebase.firestore.FieldValue.arrayUnion(...(r.models||[r.model])); b.update(db.doc('items/'+o.id),{models:u}); b.set(db.doc('pub/'+o.id),{models:u},{merge:true}); }
+  try{ await b.commit(); toast('Saved'); }catch(e){ toast(e.message,'err'); } }
+let seen=null;
+const _rfr=refresh;
+refresh=function(){ _rfr(); if(!U){ seen=null; return; } const p=S.reqs.filter(r=>r.status==='pending'), btn=$('#bnav [data-t="more"] span'); if(btn) btn.textContent=p.length?'More ('+p.length+')':'More';
+  if(seen&&p.some(r=>!seen.has(r.id))){ toast('New item request','warn'); }
+  if(S.reqs.length||seen) seen=new Set(p.map(r=>r.id)); };
+if(tab==='avail') go('avail');
+</script>
+<script>
+/* ===== notification bell ===== */
+const bell=document.createElement('button'); bell.id='bell'; bell.hidden=true; bell.setAttribute('aria-label','Notifications');
+bell.style.cssText='position:relative;background:none;border:0;color:inherit;cursor:pointer;padding:6px;margin-left:auto;margin-right:8px';
+bell.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><b id="bellc" style="position:absolute;top:0;right:0;min-width:16px;border-radius:9px;background:#d92d20;color:#fff;font-size:10px;line-height:16px" hidden></b>';
+$('#authbtn').before(bell);
+const isRead=r=>r.seen||r.status!=='pending';
+let nTab='unread';
+function bellDraw(){ bell.hidden=!U; const n=S.reqs.filter(r=>!isRead(r)).length, c=$('#bellc'); c.hidden=!n; c.textContent=n>99?'99+':n;
+  const m=$('#bnav [data-t="more"] span'); if(m) m.textContent='More'; }
+function bellOpen(t){ nTab=t||nTab; const u=S.reqs.filter(r=>!isRead(r)), d=S.reqs.filter(isRead), list=(nTab==='unread'?u:d).slice(0,50);
+  openM(head('Notifications')+`<div class="segbar"><button class="${nTab==='unread'?'on':''}" onclick="bellOpen('unread')">Unread (${u.length})</button><button class="${nTab==='read'?'on':''}" onclick="bellOpen('read')">Read (${d.length})</button></div>
+  <div class="list">${list.map(r=>`<div class="rowitem" onclick="nView('${r.id}')"><div class="ri-main"><div class="ri-t">${E(r.name)} · ${E(r.model)}</div><div class="ri-s">${DT(r.date)} · ${E(r.status)}</div></div></div>`).join('')||`<p>No ${nTab} notifications</p>`}</div>`); }
+function nView(id){ const r=S.reqs.find(x=>x.id===id); if(!r) return;
+  if(!r.seen){ r.seen=true; db.doc('reqs/'+id).update({seen:true}).catch(e=>toast(e.message,'err')); bellDraw(); }
+  openM(head('Request')+`<div class="kv"><span>Shop</span><b>${E(r.name)}</b></div><div class="kv"><span>Phone</span><b><a href="tel:${E(r.phone)}">${E(r.phone)}</a></b></div><div class="kv"><span>${r.type==='similar'?'Similar models':'Model'}</span><b>${E(r.model)}</b></div><div class="kv"><span>Display</span><b>${E(r.itemName||'-')}</b></div><div class="kv"><span>Status</span><b>${E(r.status)}</b></div>${r.reply?`<div class="note">${E(r.reply)}</div>`:''}
+  <div class="btnrow">${r.status==='pending'?`<button class="btn" onclick="nAct('${id}','approved')">Approve</button><button class="btn sec" onclick="nAct('${id}','rejected')">Reject</button>`:''}<button class="btn sec" onclick="nAct('${id}','replied')">Reply</button></div><button class="btn wide sec" onclick="bellOpen()">Back</button>`); }
+async function nAct(id,st){ await answer(id,st); closeM(); }
+bell.onclick=()=>bellOpen('unread');
+const _r3=refresh; refresh=function(){ _r3(); bellDraw(); };
+au.onAuthStateChanged(bellDraw);
+</script>
+<script>
+/* ===== approve + thank-you message ===== */
+const _ans=answer;
+answer=async function(id,st){ const r=S.reqs.find(x=>x.id===id); if(!r) return;
+  if(st==='approved'){ r.reply=`ස්තූතියි ${r.name}! ඔබේ request එක (${r.model}${r.itemName?' - '+r.itemName:''}) approve කළා. - ${SHOP.name}${SHOP.phone?' '+SHOP.phone:''}`;
+    let ph=(r.phone||'').replace(/\D/g,''); if(ph.startsWith('0')) ph='94'+ph.slice(1);
+    window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(r.reply),'_blank'); }
+  await _ans(id,st); };
+</script>
+<script>
+/* ===== My requests button ===== */
+const getMine=()=>{ try{ return JSON.parse(localStorage.getItem('myreqs')||'[]'); }catch(e){ return []; } };
+const _af=T.avail.fill;
+T.avail.fill=function(){ _af.call(T.avail); const b=$('#myreqs'), n=getMine().length; if(b) b.innerHTML=n?`<button class="btn wide sec" onclick="myReqs()">My requests (${n})</button>`:''; };
+function myReqs(){ const m=getMine().slice().reverse();
+  openM(head('My requests')+`<div class="list">${m.map(r=>{ const a=S.pub.find(p=>p.id==='rp_'+r.id); return `<div class="cline"><div class="ri-main"><div class="ri-t">${E(r.model||'')}</div><div class="ri-s">${DT(r.date)} · ${E(a?.status||'pending')}</div><div class="ri-s">${E(a?.reply||'Waiting for reply')}</div></div><button class="btn sm sec" onclick="clearReq('${r.id}')">Clear</button></div>`; }).join('')||'<p>No requests</p>'}</div>${m.length?'<button class="btn wide sec" onclick="clearReq()">Clear all</button>':''}`); }
+function clearReq(id){ if(!id&&!confirm('Request list එක සම්පූර්ණයෙන් clear කරන්නද?')) return;
+  localStorage.setItem('myreqs',JSON.stringify(id?getMine().filter(r=>r.id!==id):[])); T.avail.fill(); myReqs(); }
+if(tab==='avail') T.avail.fill();
+</script>
+<script>
+/* ===== guest item card, WhatsApp request ===== */
+let syncing=false;
+async function syncPub(){ if(!U||syncing||!S.items.length||!S.pub.length) return;
+  const diff=S.items.map(o=>{ const p=S.pub.find(x=>x.id===o.id), L=keptLots(o), v={qty:o.qty||0,sp:L.length?L[0].p:(o.price||0)}; return p&&(p.qty!==v.qty||p.sp!==v.sp)?[o.id,v]:null; }).filter(Boolean).slice(0,400);
+  if(!diff.length) return; syncing=true; const b=db.batch(); diff.forEach(([id,v])=>b.set(db.doc('pub/'+id),v,{merge:true}));
+  try{ await b.commit(); syncing=false; }catch(e){ console.warn(e); } }
+const _r4=refresh; refresh=function(){ _r4(); syncPub(); };
+const _more=itemReq;
+itemReq=function(id){ const o=S.pub.find(x=>x.id===id); if(!o) return; let mine=''; try{ mine=localStorage.getItem('myshop')||''; }catch(e){}
+  const box=(k,v)=>`<div style="flex:1;border:1px solid rgba(10,62,168,.25);border-radius:14px;padding:14px;text-align:center;background:rgba(10,62,168,.07)"><div style="font-size:12px;opacity:.7">${k}</div><div style="font-size:22px;font-weight:800;margin-top:4px">${v}</div></div>`;
+  openM(head(E(o.name))+`<div style="opacity:.7;margin-bottom:12px">${E((o.models||[]).join(', '))}</div>
+  <div style="display:flex;gap:10px;margin-bottom:14px">${box('Price',R(o.sp??o.price))}${box('Available qty',o.qty??(o.ok?'Yes':0))}</div>
+  <div class="field"><label>Shop name</label><input id="wsn" value="${E(mine)}" placeholder="ඔබේ shop එකේ නම"></div>
+  <div class="field"><label>Qty</label><input id="wq" type="number" min="1" value="1"></div>
+  <button class="btn ok wide" onclick="waReq('${id}')">Request on WhatsApp</button>
+  <button class="btn sec wide" onclick="_more('${id}')">Similar models / other options</button>`); };
+function waReq(id){ const o=S.pub.find(x=>x.id===id), n=$('#wsn').value.trim(), q=Math.max(1,Math.floor(+$('#wq').value||1));
+  if(!n) return toast('Shop name එක දාන්න','warn');
+  let ph=String(SHOP.phone||'').split(/[,\/|]/)[0].replace(/\D/g,''); if(ph.startsWith('0')) ph='94'+ph.slice(1);
+  if(!ph) return toast('Shop phone number not set','err');
+  try{ localStorage.setItem('myshop',n); }catch(e){}
+  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(`*Item request*\nShop: ${n}\nItem: ${o.name}\nQty: ${q}\nPrice: ${R(o.sp??o.price)}`),'_blank'); }
+const _af2=T.avail.fill;
+T.avail.fill=function(){ _af2.call(T.avail); const b=$('#myreqs button'); if(!b) return; const n=getMine().length;
+  b.className=''; b.style.cssText='width:100%;display:flex;align-items:center;gap:12px;padding:14px 18px;margin-bottom:12px;border:0;border-radius:16px;background:linear-gradient(135deg,#0a3ea8,#2563eb);color:#fff;font:inherit;font-weight:700;cursor:pointer;text-align:left';
+  b.innerHTML=`<span style="font-size:22px">📋</span><span style="flex:1">My requests<br><small style="font-weight:400;opacity:.85">ඔබේ requests සහ replies බලන්න</small></span><span style="background:#fff;color:#0a3ea8;border-radius:20px;padding:3px 11px">${n}</span>`; };
+if(tab==='avail') T.avail.fill();
+</script>
+<script>
+/* ===== qty count + request invoice ===== */
+const _r5=refresh; refresh=function(){ _r5(); if(!U||!S.pub.length) return;
+  S.items.filter(o=>!S.pub.some(p=>p.id===o.id)).forEach(o=>db.doc('pub/'+o.id).set({name:o.name,models:o.models||[],price:o.price||0,qty:o.qty||0,sp:o.price||0,ok:o.qty>0},{merge:true}).catch(()=>{})); };
+const _af3=T.avail.fill;
+T.avail.fill=function(){ _af3.call(T.avail); $$('#avbody .rowitem').forEach(el=>{ const m=(el.getAttribute('onclick')||'').match(/itemReq\('([^']+)'\)/), o=m&&S.pub.find(x=>x.id===m[1]), t=el.querySelector('.tag');
+  if(o&&t&&o.qty!=null){ t.textContent=o.qty>0?o.qty+' available':'Out of stock'; t.className='tag '+(o.qty>0?'ok':'x'); } }); };
+let RQ=null;
+waReq=function(id){ const o=S.pub.find(x=>x.id===id), n=$('#wsn').value.trim(), q=Math.max(1,Math.floor(+$('#wq').value||1));
+  if(!n) return toast('Shop name එක දාන්න','warn');
+  try{ localStorage.setItem('myshop',n); }catch(e){}
+  const price=o.sp??o.price, r=RQ={no:'REQ-'+Date.now().toString().slice(-6),n,q,name:o.name,price,total:q*price,file:null};
+  const row=(k,v)=>`<div class="totalrow"><span>${k}</span><b>${v}</b></div>`;
+  openM(head('Request invoice')+`<div style="border:1px solid rgba(10,62,168,.3);border-radius:16px;overflow:hidden;margin-bottom:12px">
+  <div style="background:#0a3ea8;color:#fff;padding:14px 16px"><div style="font-size:18px;font-weight:800">${E(SHOP.name)}</div><div style="font-size:12px;opacity:.85">${E(SHOP.phone||'')} · ${r.no} · ${D(Date.now())}</div></div>
+  <div style="padding:6px 16px 14px">${row('Shop',E(n))}${row('Item',E(o.name))}${row('Qty',q)}${row('Unit price',R(price))}${row('Total',R(r.total))}</div></div>
+  <button class="btn ok wide" onclick="reqSend()">Send on WhatsApp</button><button class="btn sec wide" onclick="reqShare()">Share / download PDF</button>`);
+  const p=mkPdf('REQUEST',r.no,`<p><b>Shop:</b> ${E(n)}<br><b>Request no:</b> ${r.no}<br><b>Date:</b> ${DT(Date.now())}</p>`+tbl(['Item','Qty','Unit price','Total'],[[r.name,q,R(price),R(r.total)]])+`<div class="pdf-totals"><div class="grand"><span>Total</span><span>${R(r.total)}</span></div></div><div class="pdf-foot">Item request. Price and stock to be confirmed by the shop.</div>`);
+  p.w.outputPdf('blob').then(b=>{ r.file=new File([b],r.no+'.pdf',{type:'application/pdf'}); }).catch(()=>toast('PDF failed','err')); };
+function reqSend(){ let ph=String(SHOP.phone||'').split(/[,\/|]/)[0].replace(/\D/g,''); if(ph.startsWith('0')) ph='94'+ph.slice(1); if(!ph) return toast('Shop phone number not set','err');
+  const r=RQ, t=`🧾 *ITEM REQUEST*  ${r.no}\n━━━━━━━━━━━━━━\n🏪 *Shop:* ${r.n}\n📅 ${D(Date.now())}\n\n📱 *${r.name}*\n     ${r.q} × ${R(r.price)}\n━━━━━━━━━━━━━━\n💰 *Total: ${R(r.total)}*\n\nThank you! 🙏`;
+  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(t),'_blank'); }
+async function reqShare(){ const f=RQ.file; if(!f) return toast('PDF is preparing, tap again','warn');
+  if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(e){} return; }
+  const u=URL.createObjectURL(f), a=document.createElement('a'); a.href=u; a.download=f.name; a.click(); }
+if(tab==='avail') T.avail.fill();
 </script>
 </body>
 </html>
